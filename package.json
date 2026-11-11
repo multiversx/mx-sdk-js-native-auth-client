@@ -54,6 +54,7 @@
   },
   "allowScripts": {
     "esbuild": false,
-    "fsevents": false
+    "fsevents": false,
+    "@parcel/watcher": false
   }
 }
