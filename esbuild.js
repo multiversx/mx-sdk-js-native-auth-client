@@ -1,39 +1,21 @@
 const esbuild = require("esbuild");
-const { execSync } = require("child_process");
-const glob = require("glob");
+const fs = require("fs");
 
-// Clean lib folder
-execSync("rimraf lib");
+fs.rmSync("lib", { recursive: true, force: true });
 
-// Find all .ts files in src/ (excluding .test.ts etc. if you want)
-const entryPoints = glob.sync("src/**/*.ts");
-
-// Shared build options
+// One bundled file per format; dependencies (axios) stay external.
 const shared = {
-  entryPoints,
-  bundle: false,
+  entryPoints: ["src/index.ts"],
+  bundle: true,
+  packages: "external",
   sourcemap: true,
-  target: ["esnext"],
-  platform: "node",
-  external: [],
-  outbase: "src",
+  platform: "neutral",
 };
 
-// ESM build
-esbuild
-  .build({
-    ...shared,
-    outdir: "lib/esm",
-    format: "esm",
-  })
-  .catch(() => process.exit(1));
-
-// CJS build
-esbuild
-  .build({
-    ...shared,
-    target: "es2015",
-    outdir: "lib/cjs",
-    format: "cjs",
-  })
+Promise.all([
+  esbuild.build({ ...shared, target: "esnext", outfile: "lib/esm/index.js", format: "esm" }),
+  esbuild.build({ ...shared, target: "es2015", outfile: "lib/cjs/index.js", format: "cjs" }),
+])
+  // Node treats lib/esm/*.js as ESM only with this marker, since the root package is CommonJS.
+  .then(() => fs.writeFileSync("lib/esm/package.json", JSON.stringify({ type: "module" }) + "\n"))
   .catch(() => process.exit(1));
